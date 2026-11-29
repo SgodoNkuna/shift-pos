@@ -200,3 +200,22 @@ select, input { width: 100%; min-height: 48px; background: var(--steel); border:
 .ios-steps li { display: grid; gap: 6px }
 .ios-steps li::marker { font: 700 18px var(--f-display); color: var(--accent) }
 .ios-steps a.blk { text-decoration: none; display: grid; place-items: center }
+
+/* How far through the shift */
+.sclock { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted) }
+.sclock-bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden }
+.sclock-bar i { display: block; height: 100%; background: var(--muted); transition: width .6s ease }
+.sclock.soon { color: var(--warn) } .sclock.soon .sclock-bar i { background: var(--warn) }
+.sclock.late { color: var(--bad) } .sclock.late .sclock-bar i { background: var(--bad) }
+/* Close progress and scorecard */
+.prog { display: grid; gap: 6px }
+.prog-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden }
+.prog-bar i { display: block; height: 100%; background: var(--accent); transition: width .4s ease }
+.prog-steps { display: flex; flex-wrap: wrap; gap: 6px }
+.prog-steps span { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--muted) }
+.prog-steps span.done { border-color: var(--ok); color: var(--ok) }
+.score { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line-2); border-radius: 8px }
+.score.clean { border-color: var(--ok) }
+.score-row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px }
+.score h3 { margin: 0; font: 700 18px var(--f-display); letter-spacing: .04em }
+.score.clean h3 { color: var(--ok); animation: stamp .5s cubic-bezier(.2,1.8,.4,1) }

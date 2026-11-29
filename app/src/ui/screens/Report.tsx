@@ -79,6 +79,19 @@ export function Report({ data, me, onDone, autoSend = false }: { data: ShiftData
     <div className="main enter">
       <Header title="Shift report" sub={s.lockedAt ? 'Locked. Nobody can change these numbers now.' : 'Not locked yet'} />
       <div className="pad stack">
+        {s.lockedAt && (() => {
+          const stockOff = lines.filter(l => l.diff).length
+          const cashOk = t.cashDiffCents === 0, cardOk = t.cardDiffCents === 0, clean = cashOk && stockOff === 0
+          const sentLate = s.sentAt && new Date(s.sentAt).getTime() - new Date(s.lockedAt!).getTime() > 15 * 60_000
+          return <div className={`score ${clean ? 'clean' : ''}`} aria-label="Shift scorecard">
+            <h3>{clean ? 'Clean close ✓' : 'Shift check'}</h3>
+            <div className="score-row"><span>Cash</span><b className={cashOk ? 'ok' : 'bad'}>{cashOk ? 'matches' : `${(t.cashDiffCents ?? 0) > 0 ? 'over' : 'short'} ${formatRand(Math.abs(t.cashDiffCents ?? 0))}`}</b></div>
+            <div className="score-row"><span>Card machine</span><b className={cardOk ? 'ok' : 'bad'}>{cardOk ? 'matches' : `off by ${formatRand(Math.abs(t.cardDiffCents ?? 0))}`}</b></div>
+            <div className="score-row"><span>Stock count</span><b className={stockOff ? 'bad' : 'ok'}>{stockOff ? `${stockOff} item${stockOff > 1 ? 's' : ''} differ` : 'all match'}</b></div>
+            <div className="score-row"><span>Report</span><b className={s.sentAt ? (sentLate ? 'warn' : 'ok') : 'warn'}>{s.sentAt ? (sentLate ? 'sent late' : 'sent on time') : 'not sent yet'}</b></div>
+            {clean && <span className="muted small">Everything adds up. Thank you.</span>}
+          </div>
+        })()}
         {s.sentAt ? <div className="banner okb2">Sent · {reportFileName(data, 'pdf')} + {reportFileName(data, 'xlsx')}</div>
           : <div className="banner warnb">Not sent yet. Send it to the Boss + Manager WhatsApp group now.</div>}
         <div className="paper">

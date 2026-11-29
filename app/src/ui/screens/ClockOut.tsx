@@ -47,6 +47,20 @@ export function ClockOut({ data, me, onLocked }: { data: ShiftData; me: StaffMem
     <div className="main enter">
       <Header title="Clock out" sub="Count together with the next person" />
       <div className="pad stack">
+        {(() => {
+          const steps: [string, boolean][] = [
+            [`Count ${active.length - uncounted.length}/${active.length}`, uncounted.length === 0],
+            ['Card total', s.cardSlipCents != null], ['Cash', s.cashCountedCents != null],
+            ['Your PIN', !!s.pinOutBy], ['Next PIN', !!s.pinInBy],
+            ...(pending.length ? [['Stock out answered', false] as [string, boolean]] : []),
+          ]
+          const done = steps.filter(x => x[1]).length
+          return <div className="prog" aria-label={`Close: ${done} of ${steps.length} steps done`}>
+            <div className="lbl">Close · {done} of {steps.length} done{done === steps.length ? ' · ready to lock' : ''}</div>
+            <div className="prog-bar"><i style={{ width: `${Math.round(done / steps.length * 100)}%` }} /></div>
+            <div className="prog-steps">{steps.map(([t, ok]) => <span key={t} className={ok ? 'done' : ''}>{ok ? '✓ ' : ''}{t}</span>)}</div>
+          </div>
+        })()}
         {pending.length > 0 && <div className="banner"><b>{pending.length} stock out waiting for approval.</b> You can’t lock until it is answered.
           {pending.map(m => <OutCard key={m.id} m={m} data={data} me={me} />)}</div>}
 

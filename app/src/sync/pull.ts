@@ -66,6 +66,7 @@ export async function pull(sb: SupabaseClient, meId: string): Promise<void> {
     if (settingMap.escalate_after_min != null) await setMeta('escalateMin', Number(settingMap.escalate_after_min))
     if (settingMap.remind_sender_after_min != null) await setMeta('remindMin', Number(settingMap.remind_sender_after_min))
     if (settingMap.alert_leads_after_min != null) await setMeta('alertMin', Number(settingMap.alert_leads_after_min))
+    if (settingMap.nudges != null) await setMeta('nudges', settingMap.nudges === true || settingMap.nudges === 'true')
     if (!costs.error && costs.data?.length) await setMeta('costs', Object.fromEntries((costs.data as Row[]).map(c => [c.product_id, c.cents])))
     await setMeta('lastPull', new Date().toISOString())
   })

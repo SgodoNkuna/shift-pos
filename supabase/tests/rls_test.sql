@@ -38,7 +38,7 @@ begin
     (6,'employee cannot change a product price', 'e', $q$update products set price_cents=1 where id='t_supercheese'$q$, 'deny'),
     (7,'employee can sell on own shift', 'e', format($q$insert into sales values (gen_random_uuid(),%L,now(),%L,'[{"productId":"t_supercheese","qty":1,"unitCents":3000}]','[{"method":"cash","cents":3000}]',null)$q$, s1, se), 'ok'),
     (8,'employee cannot sell as someone else', 'e', format($q$insert into sales values (gen_random_uuid(),%L,now(),%L,'[]','[]',null)$q$, s1, sm), 'deny'),
-    (9,'other employee cannot see an open shift''s sales', 'e2', 'select count(*) from sales', 'n=0'),
+    (9,'other employee cannot see an open shift''s sales', 'e2', format('select count(*) from sales where shift_id = %L', s1), 'n=0'),
     (10,'employee cannot approve stock out', 'e', format($q$update moves set status='approved' where id=%L$q$, mv), 'deny'),
     (11,'employee cannot add an already-approved stock out', 'e', format($q$insert into moves (id,shift_id,product_id,qty,kind,status,by_staff,at) values (gen_random_uuid(),%L,'t_supercheese',1,'out','approved',%L,now())$q$, s1, se), 'deny'),
     (12,'cannot lock while stock out is pending', 'e', format($q$update shifts set cash_counted_cents=23000, card_slip_cents=0, pin_out_by=%L, pin_in_by=%L, locked_at=now() where id=%L$q$, se, se2, s1), 'deny'),

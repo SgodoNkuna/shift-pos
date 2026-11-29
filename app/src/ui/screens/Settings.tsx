@@ -13,9 +13,10 @@ export const SETTINGS = {
   remindMin: { key: 'remind_sender_after_min', fallback: 15 },
   alertMin: { key: 'alert_leads_after_min', fallback: 30 },
   multiSeller: { key: 'multi_seller', fallback: false },
+  nudges: { key: 'nudges', fallback: true },
 } as const
 
-type Values = { floatCents: number; stockOutReasons: string[]; escalateMin: number; remindMin: number; alertMin: number }
+type Values = { floatCents: number; stockOutReasons: string[]; escalateMin: number; remindMin: number; alertMin: number; nudges: boolean }
 
 /** Boss only. Changes apply to every phone at the next sync. */
 export function Settings({ onClose }: { onClose: () => void }) {
@@ -26,6 +27,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
   useEffect(() => { void (async () => setV({
     floatCents: await getMeta('floatCents', 0), stockOutReasons: await getMeta('stockOutReasons', DEFAULT_REASONS),
     escalateMin: await getMeta('escalateMin', 5), remindMin: await getMeta('remindMin', 15), alertMin: await getMeta('alertMin', 30),
+    nudges: await getMeta('nudges', true),
   }))() }, [])
   if (!v) return null
   const minutes = (k: 'escalateMin' | 'remindMin' | 'alertMin', label: string) => (
@@ -72,6 +74,10 @@ export function Settings({ onClose }: { onClose: () => void }) {
       {minutes('escalateMin', 'Buzz the manager if stock out waits')}
       {minutes('remindMin', 'Remind the sender if the report is not sent')}
       {minutes('alertMin', 'Buzz manager and boss if still not sent')}
+      <label className="row" style={{ alignItems: 'center', cursor: 'pointer' }}>
+        <span>Shift reminders and well-done messages<br /><span className="muted small">Closing in 30 min, no sales for 3 hours, past closing, and a short well-done after a clean close</span></span>
+        <input type="checkbox" checked={v.nudges} onChange={e => setV({ ...v, nudges: e.target.checked })} style={{ width: 24, minHeight: 24 }} />
+      </label>
 
       <div className="lbl">Coming later</div>
       <div className="row" style={{ alignItems: 'center', opacity: .6 }}>

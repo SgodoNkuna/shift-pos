@@ -50,3 +50,13 @@ export function shiftFor(at: Date): { kind: 'day' | 'night'; date: string } {
   if (hour >= 20) return { kind: 'night', date }
   return { kind: 'night', date: localParts(new Date(at.getTime() - 12 * 3600 * 1000)).date }
 }
+
+/** When a shift is meant to end: Day 08:00-20:00, Night 20:00-08:00 the next morning (Johannesburg, UTC+2). */
+export function shiftEnd(date: string, kind: 'day' | 'night'): Date {
+  const d = new Date(`${date}T${kind === 'day' ? '20:00' : '08:00'}:00+02:00`)
+  if (kind === 'night') d.setUTCDate(d.getUTCDate() + 1)
+  return d
+}
+export function shiftStart(date: string, kind: 'day' | 'night'): Date {
+  return new Date(`${date}T${kind === 'day' ? '08:00' : '20:00'}:00+02:00`)
+}

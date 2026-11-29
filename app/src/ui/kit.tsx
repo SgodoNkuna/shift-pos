@@ -6,7 +6,7 @@ import { SHOP } from '../app/brand'
 import type { StaffMember } from '../data/db'
 import { createPinGuard, MAX_TRIES } from '../auth/pin'
 import type { ShiftData } from '../domain/types'
-import { formatRand } from '../domain/num'
+import { formatRand, shiftEnd, shiftStart } from '../domain/num'
 
 /* ---------- Toast ---------- */
 const ToastCtx = createContext<(msg: string) => void>(() => {})
@@ -127,6 +127,30 @@ export function sellerColor(shift: { openedBy: string; helpers?: string[] }, id:
   return SELLER_COLORS[(i < 0 ? 0 : i) % SELLER_COLORS.length]
 }
 
+/** The time now, updated every minute. */
+export function useNow(everyMs = 60_000): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), everyMs); return () => clearInterval(id) }, [everyMs])
+  return now
+}
+const span = (ms: number) => { const m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m} min` }
+
+/** How far through the shift we are, and when to start closing. Quiet until closing time is near. */
+export function ShiftClock({ shift }: { shift: { date: string; kind: 'day' | 'night'; lockedAt?: string } }) {
+  const now = useNow()
+  if (shift.lockedAt) return null
+  const start = shiftStart(shift.date, shift.kind).getTime(), end = shiftEnd(shift.date, shift.kind).getTime()
+  const frac = Math.min(1, Math.max(0, (now - start) / (end - start)))
+  const left = end - now
+  const state = left < 0 ? 'late' : left <= 30 * 60_000 ? 'soon' : ''
+  const text = left < 0 ? `Past closing by ${span(-left)}. Count, lock and send.` : left <= 30 * 60_000 ? `Closing in ${span(left)}: start counting.` : `Closes ${new Date(end).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg' })} · ${span(left)} left`
+  return (
+    <div className={`sclock ${state}`} role="status">
+      <div className="sclock-bar" aria-hidden="true"><i style={{ width: `${Math.round(frac * 100)}%` }} /></div>
+      <span>{text}</span>
+    </div>)
+}
+
 /** One line showing everyone on the shift, what each has sold, and the shift total. Same on every phone. */
 export function ShiftStrip({ data, meId, flush }: { data: ShiftData; meId?: string; flush?: boolean }) {
   const staff = useStaff()
@@ -155,6 +179,7 @@ export function ShiftStrip({ data, meId, flush }: { data: ShiftData; meId?: stri
         <span className="lbl">{data.shift.kind === 'day' ? 'Day' : 'Night'} shift · {people.length > 1 ? `${people.length} people, one shift` : 'one person'}</span>
         <b className="num" key={total}>{formatRand(total)}</b>
       </div>
+      <ShiftClock shift={data.shift} />
       <div className="strip-people">{people.map(id =>
         <span key={id} className={`seller${pops.some(p => p.id === id) ? ' hit' : ''}`} style={{ ['--c' as string]: sellerColor(data.shift, id) }}>
           {pops.filter(p => p.id === id).map(p => <em key={p.k} className="plus num" aria-hidden="true">+{formatRand(p.cents)}</em>)}
