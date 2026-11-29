@@ -1,7 +1,7 @@
 import { canLock, itemLines, type LockReason } from '../domain/calc'
 import { roundQty, shiftFor } from '../domain/num'
 import { sortProducts } from '../domain/order'
-import type { Expense, Payment, Sale, Shift, ShiftData, StockMove } from '../domain/types'
+import { DEFAULT_SHOP, shopOf, type Expense, type Payment, type Product, type Sale, type Shift, type ShiftData, type Shop, type ShopProducts, type StockMove } from '../domain/types'
 import type { ShiftDB, SyncTable } from './db'
 
 export class LockError extends Error {
@@ -41,27 +41,41 @@ export function createActions(db: ShiftDB, deps: ActionDeps = {}) {
     return s
   }
 
+  /** The shared product list with this shop's own prices and on/off switches applied. */
+  async function productsFor(shopId: string): Promise<Product[]> {
+    const [products, sp] = await Promise.all([db.products.toArray().then(sortProducts), db.meta.get('shopProducts')])
+    const mine = ((sp?.value as ShopProducts | undefined) ?? {})[shopId] ?? {}
+    return products.map(p => { const o = mine[p.id]; return o ? { ...p, ...(o.priceCents != null ? { priceCents: o.priceCents } : {}), ...(o.active != null ? { active: o.active } : {}) } : p })
+  }
+  async function shopInfo(shopId: string): Promise<Shop | undefined> {
+    return ((await db.meta.get('shops'))?.value as Shop[] | undefined)?.find(s => s.id === shopId)
+  }
+
   async function loadShiftData(shiftId: string): Promise<ShiftData> {
-    const [shift, products, sales, moves, expenses] = await Promise.all([
-      getShift(shiftId), db.products.toArray().then(sortProducts),
+    const shift = await getShift(shiftId)
+    const [products, sales, moves, expenses, shop] = await Promise.all([
+      productsFor(shopOf(shift)),
       db.sales.where('shiftId').equals(shiftId).toArray(),
       db.moves.where('shiftId').equals(shiftId).toArray(),
       db.expenses.where('shiftId').equals(shiftId).toArray(),
+      shopInfo(shopOf(shift)),
     ])
-    return { shift, products, sales, moves, expenses }
+    return { shift, products, sales, moves, expenses, ...(shop ? { shop } : {}) }
   }
 
-  async function lastLockedShift(): Promise<Shift | undefined> {
-    const locked = (await db.shifts.toArray()).filter(s => s.lockedAt)
+  async function lastLockedShift(shopId = DEFAULT_SHOP): Promise<Shift | undefined> {
+    const locked = (await db.shifts.toArray()).filter(s => s.lockedAt && shopOf(s) === shopId)
     return locked.sort((a, b) => a.lockedAt!.localeCompare(b.lockedAt!)).at(-1)
   }
 
   return {
     loadShiftData,
+    productsFor,
+    lastLockedShift,
 
     /** Opening stock = last locked shift's counted close (or expected where not counted), else `opening`. */
-    async openShift(o: { by: string; floatCents: number; opening?: Record<string, number>; corrections?: Record<string, number> }): Promise<Shift> {
-      const prev = await lastLockedShift()
+    async openShift(o: { by: string; floatCents: number; opening?: Record<string, number>; corrections?: Record<string, number>; shopId?: string }): Promise<Shift> {
+      const prev = await lastLockedShift(o.shopId ?? DEFAULT_SHOP)
       let opening = o.opening ?? {}
       if (prev) {
         opening = {}
@@ -74,15 +88,16 @@ export function createActions(db: ShiftDB, deps: ActionDeps = {}) {
       }
       const { kind, date } = shiftFor(now())
       const s: Shift = { id: uuid(), kind, date, openedBy: o.by, openedAt: iso(), opening, floatCents: o.floatCents,
-        ...(Object.keys(openingChanges).length ? { openingChanges } : {}) }
+        ...(Object.keys(openingChanges).length ? { openingChanges } : {}), ...(o.shopId && o.shopId !== DEFAULT_SHOP ? { shopId: o.shopId } : {}) }
       return save('shifts', s, o.by, 'open_shift')
     },
 
     async recordSale(shiftId: string, by: string, lines: { productId: string; qty: number }[], payments: Payment[]): Promise<Sale> {
-      await openShiftOnly(shiftId)
+      const sh = await openShiftOnly(shiftId)
       if (!lines.length) throw new PaymentError('A sale needs at least one item')
+      const catalogue = await productsFor(shopOf(sh))
       const priced = await Promise.all(lines.map(async l => {
-        const p = await db.products.get(l.productId)
+        const p = catalogue.find(x => x.id === l.productId)
         if (!p) throw new NotFoundError(`Product ${l.productId}`)
         return { productId: l.productId, qty: roundQty(l.qty), unitCents: p.priceCents }
       }))
@@ -100,9 +115,9 @@ export function createActions(db: ShiftDB, deps: ActionDeps = {}) {
       return save('sales', { ...sale, void: { by, reason, at: iso() } }, by, 'void_sale', { reason })
     },
 
-    async addStockIn(shiftId: string, by: string, productId: string, qty: number): Promise<StockMove> {
+    async addStockIn(shiftId: string, by: string, productId: string, qty: number, reason?: string): Promise<StockMove> {
       await openShiftOnly(shiftId)
-      return save('moves', { id: uuid(), shiftId, productId, qty: roundQty(qty), kind: 'in', status: 'done', by, at: iso() } as StockMove, by, 'stock_in')
+      return save('moves', { id: uuid(), shiftId, productId, qty: roundQty(qty), kind: 'in', status: 'done', by, at: iso(), ...(reason ? { reason } : {}) } as StockMove, by, 'stock_in')
     },
 
     async requestOut(shiftId: string, by: string, productId: string, qty: number, reason: string): Promise<StockMove> {

@@ -3,7 +3,7 @@ import { createActions } from '../data/actions'
 import { hashPin } from '../auth/pin'
 import { SHEET_OPENING, SHEET_PRODUCTS } from '../domain/fixtures'
 import { CATALOG, CATALOG_OPENING } from '../domain/catalog'
-import type { Role } from '../domain/types'
+import { DEFAULT_SHOP, shopOf, type Role, type Shop } from '../domain/types'
 
 export const db = new ShiftDB()
 export const actions = createActions(db)
@@ -35,10 +35,11 @@ export async function firstRun(o: { name: string; pin: string; demo: boolean; ro
 }
 
 /** The opening a new shift would get: the last locked shift's close, else the first-run stock. */
-export async function nextOpening(): Promise<{ opening: Record<string, number>; from: string }> {
-  const locked = (await db.shifts.toArray()).filter(s => s.lockedAt).sort((a, b) => a.lockedAt!.localeCompare(b.lockedAt!))
-  const last = locked.at(-1)
-  if (!last) return { opening: await getMeta<Record<string, number>>('firstOpening', {}), from: 'starting stock' }
+export async function nextOpening(shopId = DEFAULT_SHOP): Promise<{ opening: Record<string, number>; from: string }> {
+  const last = await actions.lastLockedShift(shopId)
+  if (!last) return shopId === DEFAULT_SHOP
+    ? { opening: await getMeta<Record<string, number>>('firstOpening', {}), from: 'starting stock' }
+    : { opening: await getMeta<Record<string, number>>(`firstOpening:${shopId}`, {}), from: 'starting stock for this shop' }
   const { itemLines } = await import('../domain/calc')
   const opening: Record<string, number> = {}
   for (const l of itemLines(await actions.loadShiftData(last.id))) opening[l.productId] = l.counted ?? l.expected
@@ -46,7 +47,12 @@ export async function nextOpening(): Promise<{ opening: Record<string, number>; 
   return { opening, from: `${last.kind === 'day' ? 'Day' : 'Night'} shift ${last.date}, locked by ${by}` }
 }
 
-export const openShiftNow = async () => (await db.shifts.toArray()).find(s => !s.lockedAt)
+export const openShiftNow = async (shopId = DEFAULT_SHOP) => (await db.shifts.toArray()).find(s => !s.lockedAt && shopOf(s) === shopId)
+
+/** The shops in the chain (from the server), and which one this phone is working in. */
+export const getShops = () => getMeta<Shop[]>('shops', [])
+export const currentShop = () => getMeta<string>('shopId', DEFAULT_SHOP)
+export const setCurrentShop = (id: string) => setMeta('shopId', id)
 
 /** Demo people and their PINs. Demo data stays on this phone and never reaches the shop's database. */
 export const DEMO_LOGINS: { name: string; role: Role; pin: string }[] = [

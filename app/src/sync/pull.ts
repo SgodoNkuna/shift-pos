@@ -21,6 +21,7 @@ export async function pull(sb: SupabaseClient, meId: string): Promise<void> {
     sb.from('shifts').select('*').gte('date', since).order('opened_at', { ascending: false }).limit(70),
     sb.from('product_costs').select('product_id, cents'), // empty unless this is the boss
   ])
+  const [shops, shopProducts] = await Promise.all([sb.from('shops').select('*').order('sort'), sb.from('shop_products').select('*')])
   for (const r of [staff, products, settings, shifts]) if (r.error) throw r.error
   // If the shop does not recognise this phone (its account moved to another phone), it sees nothing.
   // Never treat that as "everything was deleted": stop here and leave this phone's data alone.
@@ -29,7 +30,7 @@ export async function pull(sb: SupabaseClient, meId: string): Promise<void> {
   const mine = await db.staff.get(meId)
   const people: StaffMember[] = (staff.data as Row[]).filter(s => s.active).map(s => {
     const local = s.id === meId ? mine : undefined
-    return { id: s.id as string, name: s.name as string, role: s.role as StaffMember['role'], phone: (s.phone as string) ?? undefined,
+    return { id: s.id as string, name: s.name as string, role: s.role as StaffMember['role'], phone: (s.phone as string) ?? undefined, shopId: (s.shop_id as string) ?? undefined,
       salt: local?.salt ?? '', pinHash: local?.pinHash ?? '', failed: local?.failed ?? 0, locked: local?.locked ?? false }
   })
   const shiftRows = keep((shifts.data as Row[]).map(r => fromRow<Shift>('shifts', r)))
@@ -61,6 +62,7 @@ export async function pull(sb: SupabaseClient, meId: string): Promise<void> {
     await db.moves.bulkPut(keep((moves.data as Row[]).map(r => fromRow<StockMove>('moves', r))))
     await db.expenses.bulkPut(keep((expenses.data as Row[]).map(r => fromRow<Expense>('expenses', r))))
     if (settingMap.first_opening) await setMeta('firstOpening', settingMap.first_opening)
+    for (const [k, v] of Object.entries(settingMap)) if (k.startsWith('first_opening_') && v) await setMeta(`firstOpening:${k.slice(14)}`, v)
     if (settingMap.float_cents != null) await setMeta('floatCents', Number(settingMap.float_cents))
     if (settingMap.stock_out_reasons) await setMeta('stockOutReasons', settingMap.stock_out_reasons)
     if (settingMap.escalate_after_min != null) await setMeta('escalateMin', Number(settingMap.escalate_after_min))
@@ -68,6 +70,13 @@ export async function pull(sb: SupabaseClient, meId: string): Promise<void> {
     if (settingMap.alert_leads_after_min != null) await setMeta('alertMin', Number(settingMap.alert_leads_after_min))
     if (settingMap.nudges != null) await setMeta('nudges', settingMap.nudges === true || settingMap.nudges === 'true')
     if (!costs.error && costs.data?.length) await setMeta('costs', Object.fromEntries((costs.data as Row[]).map(c => [c.product_id, c.cents])))
+    if (!shops.error && shops.data) await setMeta('shops', (shops.data as Row[]).filter(s => s.active !== false)
+      .map(s => ({ id: s.id, name: s.name, short: s.short, address: s.address, reportGroup: s.report_group })))
+    if (!shopProducts.error && shopProducts.data) {
+      const sp: Record<string, Record<string, { priceCents?: number | null; active?: boolean | null }>> = {}
+      for (const r of shopProducts.data as Row[]) (sp[r.shop_id as string] ??= {})[r.product_id as string] = { priceCents: r.price_cents as number | null, active: r.active as boolean | null }
+      await setMeta('shopProducts', sp)
+    }
     await setMeta('lastPull', new Date().toISOString())
   })
 }

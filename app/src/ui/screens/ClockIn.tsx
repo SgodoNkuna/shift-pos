@@ -10,10 +10,10 @@ import { deviceStaffId, supabase } from '../../sync/client'
 import { syncNow } from '../../sync/engine'
 import { categoryOrder, sortProducts } from '../../domain/order'
 
-export function ClockIn({ me }: { me: StaffMember }) {
+export function ClockIn({ me, shopId }: { me: StaffMember; shopId: string }) {
   const toast = useToast()
-  const products = useLiveQuery(() => db.products.toArray().then(ps => sortProducts(ps.filter(p => p.track !== false))), [], [])
-  const next = useLiveQuery(() => nextOpening(), [])
+  const products = useLiveQuery(() => actions.productsFor(shopId).then(ps => sortProducts(ps.filter(p => p.track !== false && p.active))), [shopId], [])
+  const next = useLiveQuery(() => nextOpening(shopId), [shopId])
   const settingFloat = useLiveQuery(() => getMeta<number>('floatCents', 0), [], 0)
   // The float is the cash the last shift left in the drawer (what it counted at close), unless someone types another amount.
   const leftCents = useLiveQuery(async () => (await db.shifts.toArray()).filter(s => s.lockedAt).sort((a, b) => b.lockedAt!.localeCompare(a.lockedAt!))[0]?.cashCountedCents ?? null, [], null)
@@ -25,14 +25,14 @@ export function ClockIn({ me }: { me: StaffMember }) {
   // Only one shift at a time: say whose shift is still open instead of starting a second one.
   useEffect(() => { void (async () => {
     if (!supabase || !(await deviceStaffId())) return
-    const { data } = await supabase.rpc('open_shift_owner')
+    const { data } = await supabase.rpc('open_shift_owner', { p_shop: shopId })
     setOtherOpen((data as string | null) ?? null)
-  })() }, [])
+  })() }, [shopId])
   const [joining, setJoining] = useState(false)
   const join = async () => {
     setJoining(true)
     try {
-      const { error } = await supabase!.rpc('join_open_shift')
+      const { error } = await supabase!.rpc('join_open_shift', { p_shop: shopId })
       if (error) { toast('Could not join. Check the internet.'); return }
       await syncNow(); toast(`Joined ${otherOpen}’s shift`)
     } finally { setJoining(false) }
@@ -41,7 +41,7 @@ export function ClockIn({ me }: { me: StaffMember }) {
   const [fix, setFix] = useState<Record<string, number>>({})
   const changed = Object.entries(fix).filter(([id, v]) => v !== (next?.opening[id] ?? 0))
   const start = async () => {
-    await actions.openShift({ by: me.id, floatCents, opening: next?.opening ?? {}, corrections: Object.fromEntries(changed) })
+    await actions.openShift({ by: me.id, floatCents, opening: next?.opening ?? {}, corrections: Object.fromEntries(changed), shopId })
     toast(`${kind === 'day' ? 'Day' : 'Night'} shift started`)
   }
   return (

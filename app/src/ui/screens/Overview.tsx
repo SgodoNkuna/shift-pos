@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '../../app/store'
+import { db, getShops } from '../../app/store'
+import { shopOf } from '../../domain/types'
 import type { StaffMember } from '../../data/db'
 import { shiftTotals } from '../../domain/calc'
 import { formatRand } from '../../domain/num'
@@ -11,9 +12,11 @@ import { supabase } from '../../sync/client'
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg' })
 
 /** What the boss and manager see: the shift that is open now, approvals, and the last report. */
-export function Overview({ me, onStartShift, onOpenReport, onReports }: { me: StaffMember; onStartShift: () => void; onOpenReport: (id: string) => void; onReports?: () => void }) {
+export function Overview({ me, shopId, onStartShift, onOpenReport, onReports }: { me: StaffMember; shopId: string; onStartShift: () => void; onOpenReport: (id: string) => void; onReports?: () => void }) {
   const staff = useStaff()
-  const shifts = useLiveQuery(() => db.shifts.toArray(), [], [])
+  const shifts = useLiveQuery(() => db.shifts.toArray().then(ss => ss.filter(s => shopOf(s) === shopId)), [shopId], [])
+  const shops = useLiveQuery(() => getShops(), [], [])
+  const shopName = shops.length > 1 ? shops.find(s => s.id === shopId)?.name : undefined
   const open = shifts.find(s => !s.lockedAt)
   const last = shifts.filter(s => s.lockedAt).sort((a, b) => b.lockedAt!.localeCompare(a.lockedAt!))[0]
   const data = useShiftData(open?.id)
@@ -28,7 +31,7 @@ export function Overview({ me, onStartShift, onOpenReport, onReports }: { me: St
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10) : []
   return (
     <div className="main enter">
-      <Header title="Shop overview" sub={`${me.name} · ${me.role}`} />
+      <Header title={shopName ?? 'Shop overview'} sub={`${me.name} · ${me.role}${shops.length > 1 ? ' · switch shop in Menu' : ''}`} />
       <div className="pad stack">
         {supabase && <AlertsCard me={me} compact />}
         {last && !last.sentAt && <div className="banner warnb">The {last.kind} shift report for {last.date} has not been sent yet. {name(last.pinOutBy ?? last.openedBy)} should send it.

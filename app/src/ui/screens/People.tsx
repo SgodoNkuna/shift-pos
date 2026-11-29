@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { addStaff, db } from '../../app/store'
+import { addStaff, currentShop, db, getShops } from '../../app/store'
+import { useLiveQuery } from 'dexie-react-hooks'
 import type { StaffMember } from '../../data/db'
 import type { Role } from '../../domain/types'
 import { supabase, deviceStaffId } from '../../sync/client'
@@ -24,6 +25,9 @@ async function invite(me: StaffMember, m: StaffMember): Promise<string> {
 
 /** Managers and the boss add people, send invite links and unlock PINs. Managers cannot add a boss. */
 export function People({ me, onClose }: { me: StaffMember; onClose: () => void }) {
+  const shopId = useLiveQuery(() => currentShop(), [], 'willows')
+  const shops = useLiveQuery(() => getShops(), [], [])
+  const shopName = shops.find(x => x.id === shopId)?.short
   const staff = useStaff()
   const toast = useToast()
   const [name, setName] = useState('')
@@ -38,9 +42,10 @@ export function People({ me, onClose }: { me: StaffMember; onClose: () => void }
   const add = async () => {
     if (!name.trim()) return toast('Type a name')
     if (online) {
-      const { data, error } = await supabase!.from('staff').insert({ name: name.trim(), phone: phone.trim() || null, role }).select('id, name, role, phone').single()
+      const { data, error } = await supabase!.from('staff').insert({ name: name.trim(), phone: phone.trim() || null, role, shop_id: shopId }).select('id, name, role, phone, shop_id').single()
       if (error) return toast('Could not add. Check the internet.')
-      const m: StaffMember = { ...(data as StaffMember), salt: '', pinHash: '', failed: 0, locked: false }
+      const d = data as { id: string; name: string; role: Role; phone: string | null; shop_id: string }
+      const m: StaffMember = { id: d.id, name: d.name, role: d.role, phone: d.phone ?? undefined, shopId: d.shop_id, salt: '', pinHash: '', failed: 0, locked: false }
       await db.staff.put(m)
       setLastLink(await invite(me, m)); toast(`${m.name} added · invite opened in WhatsApp`)
     } else {
@@ -57,7 +62,7 @@ export function People({ me, onClose }: { me: StaffMember; onClose: () => void }
     <Sheet title="People" onClose={onClose}>
       <div className="grp">{staff.map(m => (
         <div className="row" key={m.id} style={{ alignItems: 'center', gap: 8 }}>
-          <span>{m.name} <span className="muted small">· {m.role}</span></span>
+          <span>{m.name} <span className="muted small">· {m.role}{shops.length > 1 ? ` · ${shops.find(x => x.id === (m.shopId ?? 'willows'))?.short ?? ''}` : ''}</span></span>
           <span style={{ display: 'flex', gap: 6 }}>
             {online && m.id !== me.id && <button className="chip" onClick={async () => { try { setLastLink(await invite(me, m)) } catch { toast('Could not make an invite') } }}>Invite</button>}
             <button className="chip" onClick={() => unlock(m)}>Unlock PIN</button>
@@ -65,7 +70,7 @@ export function People({ me, onClose }: { me: StaffMember; onClose: () => void }
         </div>))}
       </div>
       {lastLink && <div className="note small" style={{ wordBreak: 'break-all' }}>If WhatsApp did not open, copy this link and send it yourself:<br /><b>{lastLink}</b></div>}
-      <div className="lbl">Add a person</div>
+      <div className="lbl">Add a person{shops.length > 1 && shopName ? ` to ${shopName}` : ''}</div>
       <input aria-label="Name" placeholder="Name" value={name} onChange={e => setName(e.target.value)} />
       {online && <input aria-label="WhatsApp number" placeholder="WhatsApp number, e.g. 071 234 5678" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} />}
       <div className="chips">{roles.map(r => <button key={r} className={`chip ${role === r ? 'on' : ''}`} onClick={() => setRole(r)}>{r}</button>)}</div>

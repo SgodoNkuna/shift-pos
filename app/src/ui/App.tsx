@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, DEMO_LOGINS, getMeta, openShiftNow, resetPhone, startDemo } from '../app/store'
+import { currentShop, db, DEMO_LOGINS, getMeta, getShops, openShiftNow, resetPhone, setCurrentShop, startDemo } from '../app/store'
+import { DEFAULT_SHOP } from '../domain/types'
 import type { StaffMember } from '../data/db'
 import { BrandMark, PinPad, Sheet, ToastHost, useShiftData, useStaff } from './kit'
 import { Setup } from './screens/Setup'
@@ -62,7 +63,11 @@ function Shell() {
   const [reportId, setReportId] = useState<string | null>(null)
   const [autoSend, setAutoSend] = useState(false)
   const [menu, setMenu] = useState<null | 'menu' | 'people' | 'settings' | 'products' | 'restock'>(null)
-  const open = useLiveQuery(() => openShiftNow(), [], undefined)
+  const shopId = useLiveQuery(() => currentShop(), [], DEFAULT_SHOP)
+  const shops = useLiveQuery(() => getShops(), [], [])
+  const open = useLiveQuery(() => openShiftNow(shopId), [shopId], undefined)
+  // Staff work in their own shop; the boss and managers choose (Menu → Shop).
+  useEffect(() => { if (me && me.role === 'employee' && (me.shopId ?? DEFAULT_SHOP) !== shopId) void setCurrentShop(me.shopId ?? DEFAULT_SHOP) }, [me, shopId])
   const data = useShiftData(reportId ?? open?.id)
   const lastLocked = useLiveQuery(async () => (await db.shifts.toArray()).filter(s => s.lockedAt).sort((a, b) => b.lockedAt!.localeCompare(a.lockedAt!))[0]?.id, [], undefined)
   const stockData = useShiftData(open?.id ?? lastLocked)
@@ -77,7 +82,7 @@ function Shell() {
   const bar = (
     <div className="sbar">
       <Clock />
-      <span>{me ? `${me.name} · ${me.role}` : ''}</span>
+      <span>{me ? `${me.name} · ${me.role}${shops.length > 1 ? ` · ${shops.find(s => s.id === shopId)?.short ?? shopId}` : ''}` : ''}</span>
       <SyncLabel />
       {me && <button className="linkbtn" onClick={() => setMenu('menu')}>Menu</button>}
     </div>)
@@ -95,10 +100,10 @@ function Shell() {
         {DEMO_LOGINS.map(d => <span key={d.name}>{d.name} ({d.role}): PIN <b className="num">{d.pin}</b><br /></span>)}</div>}
     </div></div>)
   else if (reportId && data) body = <Report data={data} me={me} autoSend={autoSend} onDone={() => { setAutoSend(false); if (lead) { setReportId(null); setLeadTill(false) } else signOut() }} />
-  else if (lead && reports) body = <Reports me={me} onOpenReport={id => { setReports(false); setReportId(id) }} />
+  else if (lead && reports) body = <Reports me={me} shopId={shopId} onOpenReport={id => { setReports(false); setReportId(id) }} />
   else if (lead && !leadTill && !(open && open.openedBy === me.id))
-    body = <Overview me={me} onStartShift={() => setLeadTill(true)} onOpenReport={id => setReportId(id)} onReports={() => setReports(true)} />
-  else if (!open) body = <ClockIn me={me} />
+    body = <Overview me={me} shopId={shopId} onStartShift={() => setLeadTill(true)} onOpenReport={id => setReportId(id)} onReports={() => setReports(true)} />
+  else if (!open) body = <ClockIn me={me} shopId={shopId} />
   else if (open.openedBy !== me.id && !open.helpers?.includes(me.id) && me.role === 'employee') body = (
     <div className="main"><div className="pad stack">
       <div className="banner warnb">{staff.find(s => s.id === open.openedBy)?.name ?? 'Someone'}’s shift is still open. They clock out first, with you there to count and enter your PIN.</div>
@@ -127,6 +132,9 @@ function Shell() {
         {lead && <button className="blk" onClick={() => setMenu('products')}>Products &amp; prices</button>}
         {me.role === 'boss' && <button className="blk" onClick={() => setMenu('settings')}>Settings</button>}
         {stockData && <button className="blk" onClick={() => setMenu('restock')}>Restock list</button>}
+        {lead && shops.length > 1 && <div className="block"><div className="lbl">Shop</div>
+          <div className="seg" style={{ gridTemplateColumns: `repeat(${shops.length}, 1fr)` }}>{shops.map(s =>
+            <button key={s.id} className={s.id === shopId ? 'on' : ''} onClick={() => { void setCurrentShop(s.id); setReportId(null); setLeadTill(false); setMenu(null) }}>{s.short}</button>)}</div></div>}
         <AlertsCard me={me} />
         {!deviceId && (supabase || DEMO_ONLY) && <button className="blk badb" onClick={() => void resetPhone()}>{demo ? 'Leave the demo' : 'Leave test mode'} (wipes this phone)</button>}
         <button className="blk" onClick={signOut}>Sign out</button>

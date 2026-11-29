@@ -93,9 +93,9 @@ export function Report({ data, me, onDone, autoSend = false }: { data: ShiftData
           </div>
         })()}
         {s.sentAt ? <div className="banner okb2">Sent · {reportFileName(data, 'pdf')} + {reportFileName(data, 'xlsx')}</div>
-          : <div className="banner warnb">Not sent yet. Send it to the Boss + Manager WhatsApp group now.</div>}
+          : <div className="banner warnb">Not sent yet. Send it to the {data.shop?.reportGroup ?? 'Boss + Manager WhatsApp group'} now.</div>}
         <div className="paper">
-          <div className="small" style={{ marginBottom: 4 }}>{SHOP.name} · {SHOP.address}</div>
+          <div className="small" style={{ marginBottom: 4 }}>{data.shop?.name ?? SHOP.name}{(data.shop ? data.shop.address : SHOP.address) ? ` · ${data.shop ? data.shop.address : SHOP.address}` : ''}</div>
           <div className="ph"><div><h4>{s.kind === 'day' ? 'Day' : 'Night'} shift · {s.date}</h4>
             <div>{[s.openedBy, ...(s.helpers ?? [])].map(id => names[id] ?? '?').join(' + ')} → {names[s.pinInBy ?? ''] ?? '—'}</div></div>
             <div style={{ textAlign: 'right' }}>{s.lockedAt ? 'LOCKED' : 'OPEN'}<br />{s.sentAt ? 'SENT' : 'NOT SENT'}</div></div>

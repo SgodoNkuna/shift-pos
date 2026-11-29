@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { actions, DEFAULT_REASONS, getMeta } from '../../app/store'
+import { actions, DEFAULT_REASONS, getMeta, getShops } from '../../app/store'
+import { shopOf } from '../../domain/types'
 import type { StaffMember } from '../../data/db'
 import { displayName, itemLines } from '../../domain/calc'
 import { formatQty, formatRand, roundQty } from '../../domain/num'
@@ -46,7 +47,10 @@ export function OutCard({ m, data, me }: { m: StockMove; data: ShiftData; me: St
 
 export function StockOut({ data, me }: { data: ShiftData; me: StaffMember }) {
   const toast = useToast()
-  const reasons = useLiveQuery(() => getMeta<string[]>('stockOutReasons', DEFAULT_REASONS), [], DEFAULT_REASONS)
+  const baseReasons = useLiveQuery(() => getMeta<string[]>('stockOutReasons', DEFAULT_REASONS), [], DEFAULT_REASONS)
+  const shops = useLiveQuery(() => getShops(), [], [])
+  // Moving stock to another shop in the chain is a stock out that the boss or a manager approves.
+  const reasons = [...baseReasons, ...shops.filter(s => s.id !== shopOf(data.shift)).map(s => `To ${s.short}`)]
   const [pid, setPid] = useState(data.products[0]?.id ?? '')
   const p = data.products.find(x => x.id === pid)
   const [qty, setQty] = useState(p?.step ?? 1)

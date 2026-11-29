@@ -9,7 +9,7 @@ export function shareText(d: ShiftData, by: string, names: Record<string, string
   const t = shiftTotals(d)
   const bad = shiftFlags(d, names).filter(f => f.level === 'bad')
   return [
-    `${SHOP.name} · ${d.shift.kind === 'day' ? 'Day' : 'Night'} shift ${d.shift.date} · sent by ${by}`,
+    `${d.shop?.name ?? SHOP.name} · ${d.shift.kind === 'day' ? 'Day' : 'Night'} shift ${d.shift.date} · sent by ${by}`,
     `Sales ${formatRand(t.salesCents)} (card ${formatRand(t.cardCents)}, cash ${formatRand(t.cashCents)})`,
     bad.length ? `⚠ ${bad.length} to check: ${bad.map(f => f.text).join('; ')}` : 'Everything adds up ✓',
     ...(d.shift.lockedAt ? [`Certificate ${certNumber(d.shift)} · seal ${sealCode(d)}`] : []),

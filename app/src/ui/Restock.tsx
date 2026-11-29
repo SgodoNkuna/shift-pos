@@ -14,7 +14,7 @@ export function restockItems(d: ShiftData) {
 export function restockText(d: ShiftData, by: string): string {
   const items = restockItems(d)
   const cats = [...new Set(items.map(i => i.p.categoryId))]
-  return [`*Restock list* · ${SHOP.short} · ${d.shift.kind === 'day' ? 'Day' : 'Night'} ${d.shift.date}`,
+  return [`*Restock list* · ${d.shop?.short ?? SHOP.short} · ${d.shift.kind === 'day' ? 'Day' : 'Night'} ${d.shift.date}`,
     ...cats.flatMap(c => [`\n_${catLabel(c)}_`, ...items.filter(i => i.p.categoryId === c)
       .map(i => `• ${i.name}: ${i.left <= 0 ? 'OUT' : `${formatQty(i.p, i.left)} left`}`)]),
     `\nFrom ${by}`].join('\n')

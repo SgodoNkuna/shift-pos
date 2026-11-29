@@ -70,7 +70,15 @@ export interface Shift {
   pinInBy?: string
   lockedAt?: string
   sentAt?: string
+  /** Which shop in the chain. Missing = the first shop (Willows). */
+  shopId?: string
 }
+
+export interface Shop { id: string; name: string; short: string; address?: string | null; reportGroup?: string | null }
+/** Per-shop differences from the shared product list. */
+export type ShopProducts = Record<string, Record<string, { priceCents?: number | null; active?: boolean | null }>>
+export const DEFAULT_SHOP = 'willows'
+export const shopOf = (s: { shopId?: string | null }) => s.shopId ?? DEFAULT_SHOP
 
 export interface ShiftData {
   shift: Shift
@@ -78,4 +86,5 @@ export interface ShiftData {
   sales: Sale[]
   moves: StockMove[]
   expenses: Expense[]
+  shop?: Shop
 }

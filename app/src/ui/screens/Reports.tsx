@@ -5,10 +5,11 @@ import type { StaffMember } from '../../data/db'
 import { displayName, periodSummary, shiftFlags, shiftTotals } from '../../domain/calc'
 import { formatQty, formatRand } from '../../domain/num'
 import { Header, useStaff } from '../kit'
+import { shopOf } from '../../domain/types'
 import { certMatches, certNumber, sealCode } from '../../report/names'
 
 /** Manager and boss: totals for the last 7 or 30 days, every shift with its problems, best sellers. Boss also sees profit. */
-export function Reports({ me, onOpenReport }: { me: StaffMember; onOpenReport: (id: string) => void }) {
+export function Reports({ me, shopId, onOpenReport }: { me: StaffMember; shopId: string; onOpenReport: (id: string) => void }) {
   const [days, setDays] = useState<7 | 30>(7)
   const [cert, setCert] = useState('')
   const found = useLiveQuery(async () => {
@@ -20,9 +21,9 @@ export function Reports({ me, onOpenReport }: { me: StaffMember; onOpenReport: (
   const costs: Record<string, number> = useLiveQuery(() => getMeta<Record<string, number>>('costs', {}), [], {})
   const datas = useLiveQuery(async () => {
     const from = new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10)
-    const shifts = (await db.shifts.toArray()).filter(s => s.lockedAt && s.date >= from).sort((a, b) => b.lockedAt!.localeCompare(a.lockedAt!))
+    const shifts = (await db.shifts.toArray()).filter(s => s.lockedAt && s.date >= from && shopOf(s) === shopId).sort((a, b) => b.lockedAt!.localeCompare(a.lockedAt!))
     return Promise.all(shifts.map(s => actions.loadShiftData(s.id)))
-  }, [days])
+  }, [days, shopId])
   if (!datas) return null
   const names = Object.fromEntries(staff.map(s => [s.id, s.name]))
   const r = periodSummary(datas, costs)

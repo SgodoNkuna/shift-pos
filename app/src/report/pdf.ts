@@ -40,7 +40,7 @@ export function buildPdf(d: ShiftData, names: Names = {}, logoDataUrl?: string, 
   // ---------- Header ----------
   if (logoDataUrl) doc.addImage(logoDataUrl, 'PNG', M, 8, 20, 20)
   const hx = logoDataUrl ? M + 24 : M
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); color(GOLD); doc.text(safe(`${SHOP.name.toUpperCase()}  ·  ${SHOP.address}`), hx, 12)
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); color(GOLD); doc.text(safe(`${(d.shop?.name ?? SHOP.name).toUpperCase()}  ·  ${d.shop ? d.shop.address ?? '' : SHOP.address}`), hx, 12)
   doc.setFontSize(20); color(INK); doc.text(`${kind.toUpperCase()} SHIFT REPORT`, hx, 20)
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10); color(MUTED); doc.text(dateLong(d.shift.date), hx, 26)
   // certificate tag, top right
@@ -151,7 +151,7 @@ export function buildPdf(d: ShiftData, names: Names = {}, logoDataUrl?: string, 
   // ---------- Logs ----------
   const prod = (id: string) => d.products.find(p => p.id === id)!
   const logs: string[][] = [
-    ...d.moves.filter(m => m.kind === 'in').map(m => [clock(m.at), 'Stock in', `${formatQty(prod(m.productId), m.qty)} ${prod(m.productId).name}`, n(m.by)]),
+    ...d.moves.filter(m => m.kind === 'in').map(m => [clock(m.at), 'Stock in', `${formatQty(prod(m.productId), m.qty)} ${prod(m.productId).name}${m.reason ? `, ${m.reason}` : ''}`, n(m.by)]),
     ...d.moves.filter(m => m.kind === 'out').map(m => [clock(m.at), 'Stock out', `${formatQty(prod(m.productId), m.qty)} ${prod(m.productId).name}, ${m.reason ?? ''}: ${m.status}${m.decidedBy ? ` by ${n(m.decidedBy)}` : ''}`, n(m.by)]),
     ...d.expenses.map(e => [clock(e.at), 'Expense', `${formatRand(e.cents)} ${e.note}`, n(e.by)]),
     ...d.sales.filter(s => s.void).map(s => [clock(s.at), 'Voided sale', `${formatRand(Math.round(s.lines.reduce((a, l) => a + l.qty * l.unitCents, 0)))}: ${s.void!.reason}`, n(s.void!.by)]),
@@ -194,7 +194,7 @@ export function buildPdf(d: ShiftData, names: Names = {}, logoDataUrl?: string, 
     doc.setPage(i)
     doc.setDrawColor(...LINE); doc.setLineWidth(0.2); doc.line(M, 285, R, 285)
     doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); color(MUTED)
-    doc.text(safe(`${SHOP.name}  ·  ${kind} shift ${d.shift.date}`), M, 289.5)
+    doc.text(safe(`${d.shop?.name ?? SHOP.name}  ·  ${kind} shift ${d.shift.date}`), M, 289.5)
     doc.text(`Certificate ${cert}  ·  Seal ${seal}  ·  Page ${i} of ${pages}`, R, 289.5, { align: 'right' })
   }
   return doc.output('blob')

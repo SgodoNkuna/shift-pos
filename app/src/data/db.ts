@@ -14,6 +14,7 @@ export interface StaffMember {
   failed: number
   locked: boolean
   phone?: string
+  shopId?: string
 }
 export interface MetaRow { key: string; value: unknown }
 export interface AuditEntry { seq?: number; at: string; by: string; action: string; ref: string; detail?: unknown }
