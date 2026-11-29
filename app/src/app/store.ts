@@ -63,9 +63,27 @@ export const DEMO_LOGINS: { name: string; role: Role; pin: string }[] = [
 ]
 
 export async function startDemo(): Promise<void> {
-  for (const d of DEMO_LOGINS) await addStaff(d.name, d.role, d.pin)
+  const people: StaffMember[] = []
+  for (const d of DEMO_LOGINS) people.push(await addStaff(d.name, d.role, d.pin))
   await db.products.bulkPut(CATALOG)
   await setMeta('firstOpening', CATALOG_OPENING)
+  // Two shops, so the boss and manager can try switching shops, transfers and the schedule.
+  await setMeta('shops', [
+    { id: DEFAULT_SHOP, name: 'Demo Shop 1', short: 'Shop 1', address: 'Demo address 1' },
+    { id: 'shop2', name: 'Demo Shop 2', short: 'Shop 2', address: 'Demo address 2' },
+  ])
+  await setMeta(`firstOpening:shop2`, Object.fromEntries(Object.entries(CATALOG_OPENING).map(([k, v]) => [k, Math.ceil(v / 2)])))
+  const first = CATALOG.find(p => p.priceCents > 0)
+  if (first) await setMeta('shopProducts', { shop2: { [first.id]: { priceCents: first.priceCents + 500 } } })
+  const emp2 = people.find(p => p.name === 'Demo Employee 2')
+  if (emp2) await db.staff.put({ ...emp2, shopId: 'shop2' })
+  const emp1 = people.find(p => p.name === 'Demo Employee')
+  const day = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' })
+  if (emp1 && emp2) await setMeta('roster', [
+    { shopId: DEFAULT_SHOP, date: day(1), kind: 'day', staffId: emp1.id },
+    { shopId: DEFAULT_SHOP, date: day(2), kind: 'night', staffId: emp1.id },
+    { shopId: 'shop2', date: day(1), kind: 'day', staffId: emp2.id },
+  ])
   await setMeta('floatCents', 20000)
   await setMeta('costs', Object.fromEntries(CATALOG.map(p => [p.id, Math.round(p.priceCents * 0.5)])))
   await setMeta('demo', true)

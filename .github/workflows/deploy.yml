@@ -49,3 +49,13 @@ jobs:
         run: npx --yes wrangler@4.51.0 pages deploy dist --project-name shift-pos --branch main --commit-dirty=true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Demo for the boss and manager to try (phone-only data, never reaches the shop).
+      # Turn it off: delete app/demo-site.on and push; the demo address then shows "This demo has ended".
+      - name: Build the demo
+        run: |
+          if [ -f demo-site.on ]; then VITE_DEMO_ONLY=1 npx vite build --outDir dist-demo
+          else mkdir -p dist-demo && printf '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Demo ended</title><body style="font-family:sans-serif;padding:24px;background:#111;color:#eee"><h2>This demo has ended</h2><p>Thanks for testing.</p>' > dist-demo/index.html; fi
+      - name: Deploy the demo
+        run: npx --yes wrangler@4.51.0 pages deploy dist-demo --project-name shift-pos --branch demo --commit-dirty=true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
