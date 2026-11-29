@@ -219,3 +219,12 @@ select, input { width: 100%; min-height: 48px; background: var(--steel); border:
 .score-row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px }
 .score h3 { margin: 0; font: 700 18px var(--f-display); letter-spacing: .04em }
 .score.clean h3 { color: var(--ok); animation: stamp .5s cubic-bezier(.2,1.8,.4,1) }
+/* Schedule */
+.sched { display: grid; gap: 4px }
+.sched-row { display: grid; grid-template-columns: 82px 1fr 1fr; gap: 4px; align-items: stretch }
+.sched-head span { font: 600 11px var(--f-display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-align: center }
+.sched-date { font-size: 13px; align-self: center }
+.sched-cell { min-height: 40px; padding: 6px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--steel); font-size: 13px; text-align: left; overflow-wrap: anywhere }
+.sched-cell.empty { color: var(--muted); border-style: dashed }
+.sched-cell.me { border-color: var(--accent); color: var(--accent) }
+.sched-cell:disabled { opacity: 1; cursor: default }

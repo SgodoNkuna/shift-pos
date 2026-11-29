@@ -25,6 +25,7 @@ import { onSync, startSync, syncState, type SyncState } from '../sync/engine'
 
 import { AlertsCard } from './Alerts'
 import { Restock } from './Restock'
+import { Schedule } from './screens/Schedule'
 import { DEMO_ONLY } from '../app/brand'
 
 type Tab = 'sell' | 'in' | 'out' | 'exp' | 'close'
@@ -62,7 +63,7 @@ function Shell() {
   const [tab, setTab] = useState<Tab>('sell')
   const [reportId, setReportId] = useState<string | null>(null)
   const [autoSend, setAutoSend] = useState(false)
-  const [menu, setMenu] = useState<null | 'menu' | 'people' | 'settings' | 'products' | 'restock'>(null)
+  const [menu, setMenu] = useState<null | 'menu' | 'people' | 'settings' | 'products' | 'restock' | 'schedule'>(null)
   const shopId = useLiveQuery(() => currentShop(), [], DEFAULT_SHOP)
   const shops = useLiveQuery(() => getShops(), [], [])
   const open = useLiveQuery(() => openShiftNow(shopId), [shopId], undefined)
@@ -131,6 +132,7 @@ function Shell() {
         {lead && <button className="blk" onClick={() => setMenu('people')}>People</button>}
         {lead && <button className="blk" onClick={() => setMenu('products')}>Products &amp; prices</button>}
         {me.role === 'boss' && <button className="blk" onClick={() => setMenu('settings')}>Settings</button>}
+        <button className="blk" onClick={() => setMenu('schedule')}>{lead ? 'Schedule' : 'My shifts'}</button>
         {stockData && <button className="blk" onClick={() => setMenu('restock')}>Restock list</button>}
         {lead && shops.length > 1 && <div className="block"><div className="lbl">Shop</div>
           <div className="seg" style={{ gridTemplateColumns: `repeat(${shops.length}, 1fr)` }}>{shops.map(s =>
@@ -139,6 +141,7 @@ function Shell() {
         {!deviceId && (supabase || DEMO_ONLY) && <button className="blk badb" onClick={() => void resetPhone()}>{demo ? 'Leave the demo' : 'Leave test mode'} (wipes this phone)</button>}
         <button className="blk" onClick={signOut}>Sign out</button>
       </Sheet>}
+      {menu === 'schedule' && me && <Schedule me={me} shopId={shopId} onClose={() => setMenu(null)} />}
       {menu === 'restock' && me && stockData && <Restock data={stockData} by={me.name} onClose={() => setMenu(null)} />}
       {menu === 'people' && me && <People me={me} onClose={() => setMenu(null)} />}
       {menu === 'settings' && me?.role === 'boss' && <Settings onClose={() => setMenu(null)} />}
