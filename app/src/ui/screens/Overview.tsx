@@ -6,7 +6,6 @@ import { shiftTotals } from '../../domain/calc'
 import { formatRand } from '../../domain/num'
 import { CountUp, Header, saleCents, sellerColor, ShiftStrip, useShiftData, useStaff } from '../kit'
 import { OutCard } from './StockOut'
-import { supabase } from '../../sync/client'
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg' })
 
