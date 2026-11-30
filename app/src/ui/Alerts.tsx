@@ -4,13 +4,13 @@ import { alertState, isIos, sendTestAlert, turnOnAlerts, type AlertState } from 
 import { useToast } from './kit'
 
 const WHY: Record<StaffMember['role'], string> = {
-  boss: 'Your phone buzzes when stock out needs your OK, and when a shift report is not sent.',
-  manager: 'Your phone buzzes when stock out waits more than 5 minutes, and when a shift report is not sent.',
+  boss: 'Staff now need your OK to take over a shift left open, and stock out needs your OK too. With alerts on, your phone buzzes the moment they ask, so nobody waits.',
+  manager: 'Your phone buzzes when stock out waits more than 5 minutes, when a shift is left open, and when a shift report is not sent.',
   employee: 'Your phone buzzes when your stock out is approved or rejected, and if you forget to send the report.',
 }
 
 /** Turn alerts on, test them, or explain what to do on iPhone. `compact` hides it once alerts are on. */
-export function AlertsCard({ me, compact = false }: { me: StaffMember; compact?: boolean }) {
+export function AlertsCard({ me, compact = false, ask = false }: { me: StaffMember; compact?: boolean; ask?: boolean }) {
   const toast = useToast()
   const [st, setSt] = useState<AlertState | null>(null)
   const [busy, setBusy] = useState(false)
@@ -34,7 +34,7 @@ export function AlertsCard({ me, compact = false }: { me: StaffMember; compact?:
   }
   return (
     <div className={`banner ${st === 'on' ? 'okb2' : 'warnb'}`}>
-      <b>{st === 'on' ? 'Alerts are on' : 'Turn on alerts'}</b>
+      <b>{st === 'on' ? 'Alerts are on' : ask ? `${me.name.split(' ')[0]}, please turn on alerts` : 'Turn on alerts'}</b>
       <span>{WHY[me.role]}</span>
       {st === 'off' && <button className="blk sm primary" disabled={busy} onClick={on}>Turn on alerts</button>}
       {note && <span className="small">{note}</span>}

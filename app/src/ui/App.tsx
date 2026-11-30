@@ -197,6 +197,7 @@ function Shell() {
       {bar}
       {signedOut && <div className="banner" style={{ margin: '8px 16px', borderColor: 'var(--bad)', color: 'var(--bad)' }}><b>This phone was signed out of the shop.</b> Nothing is lost: your sales and counts stay on this phone. Ask the manager for a new setup link and open it on this phone.</div>}
       {me && supabase && deviceId && <TakeoverRequests me={me} />}
+      {me && lead && supabase && deviceId && <div style={{ margin: '8px 16px' }}><AlertsCard me={me} compact ask /></div>}
       {me && <NoticeBanner me={me} onSchedule={() => setMenu('schedule')} />}
       {body}
       {menu === 'menu' && me && <Sheet title="Menu" onClose={() => setMenu(null)}>
