@@ -88,6 +88,38 @@ function NoticeBanner({ me, onSchedule }: { me: StaffMember; onSchedule: () => v
     </div>)
 }
 
+/** The boss: take-over requests waiting for an answer. */
+function TakeoverRequests({ me }: { me: StaffMember }) {
+  const toast = useToast()
+  const staff = useStaff()
+  const [rows, setRows] = useState<{ id: string; requested_by: string; requested_at: string; shift_id: string }[]>([])
+  const load = async () => {
+    const { data } = await supabase!.from('takeover_requests').select('id, requested_by, requested_at, shift_id').is('allowed', null).order('requested_at')
+    setRows((data as typeof rows) ?? [])
+  }
+  useEffect(() => { void load(); const t = setInterval(() => void load(), 20000); return () => clearInterval(t) }, [])
+  const shifts = useLiveQuery(() => db.shifts.toArray(), [], [])
+  if (me.role !== 'boss' || !rows.length) return null
+  const name = (id?: string) => staff.find(s => s.id === id)?.name ?? 'Someone'
+  const decide = async (id: string, allow: boolean) => {
+    const { error } = await supabase!.rpc('decide_takeover', { p_request: id, p_allow: allow })
+    if (error) toast('Could not answer. Check the internet.'); else toast(allow ? 'Take-over allowed' : 'Take-over refused')
+    void load()
+  }
+  return <>{rows.map(r => {
+    const sh = shifts.find(s => s.id === r.shift_id)
+    return (
+      <div key={r.id} className="banner warnb" style={{ margin: '8px 16px' }}>
+        <b>{name(r.requested_by)} asks to take over {name(sh?.openedBy)}’s {sh ? `${sh.kind} shift ${sh.date}` : 'open shift'}.</b>
+        <span>{name(sh?.openedBy)} did not close it. If you allow it, {name(r.requested_by)} counts the stock and cash and closes it alone.</span>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="blk sm primary" onClick={() => void decide(r.id, true)}>Allow</button>
+          <button className="blk sm badb" onClick={() => void decide(r.id, false)}>Refuse</button>
+        </div>
+      </div>)
+  })}</>
+}
+
 function Shell() {
   const staffCount = useLiveQuery(() => db.staff.count())
   const [deviceId, setDeviceId] = useState<string | null | undefined>(supabase ? undefined : null)
@@ -164,6 +196,7 @@ function Shell() {
     <div className="shell">
       {bar}
       {signedOut && <div className="banner" style={{ margin: '8px 16px', borderColor: 'var(--bad)', color: 'var(--bad)' }}><b>This phone was signed out of the shop.</b> Nothing is lost: your sales and counts stay on this phone. Ask the manager for a new setup link and open it on this phone.</div>}
+      {me && supabase && deviceId && <TakeoverRequests me={me} />}
       {me && <NoticeBanner me={me} onSchedule={() => setMenu('schedule')} />}
       {body}
       {menu === 'menu' && me && <Sheet title="Menu" onClose={() => setMenu(null)}>

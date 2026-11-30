@@ -10,25 +10,47 @@ import { deviceStaffId, supabase } from '../../sync/client'
 import { syncNow } from '../../sync/engine'
 import { categoryOrder, sortProducts } from '../../domain/order'
 
-/** Someone else's shift is still open. Work together (join), or, if they left without closing, take over and close it. */
+/** Someone else's shift is still open. Work together (join), or, if they left without closing, ask Ta Vuyo to take over. */
 export function OpenShiftChoice({ owner, shopId, onTakeOver }: { owner: string; shopId: string; onTakeOver: () => void }) {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState<null | 'waiting' | 'allowed' | 'refused'>(null)
+  // Check now and every 15 seconds whether the boss has answered.
+  useEffect(() => {
+    let live = true
+    const check = async () => { const { data } = await supabase!.rpc('my_takeover_status', { p_shop: shopId }); if (live) setStatus((data as typeof status) ?? null) }
+    void check(); const t = setInterval(() => void check(), 15000)
+    return () => { live = false; clearInterval(t) }
+  }, [shopId])
   const join = async (takeOver: boolean) => {
     setBusy(true)
     try {
       const { error } = await supabase!.rpc('join_open_shift', { p_shop: shopId })
       if (error) { toast('Could not join. Check the internet.'); return }
       await syncNow()
-      if (takeOver) { toast(`Count the stock and close ${owner}’s shift`); onTakeOver() } else toast(`Joined ${owner}’s shift`)
+      if (takeOver) { toast(`Count the stock and cash, then close ${owner}’s shift`); onTakeOver() } else toast(`Joined ${owner}’s shift`)
+    } finally { setBusy(false) }
+  }
+  const ask = async () => {
+    setBusy(true)
+    try {
+      const { error } = await supabase!.rpc('request_takeover', { p_shop: shopId })
+      if (error) { toast('Could not ask. Check the internet.'); return }
+      setStatus('waiting'); toast('Asked Ta Vuyo')
     } finally { setBusy(false) }
   }
   return (
     <div className="banner warnb"><b>{owner}’s shift is still open.</b>
       <span>Working together now? Join it and you both sell into the same shift.</span>
       <button className="blk sm primary" disabled={busy} onClick={() => void join(false)}>Join {owner}’s shift</button>
-      <span>{owner} left without closing? Take over: count the stock and cash, close it with your own PIN, then start your shift. The boss is told.</span>
-      <button className="blk sm" disabled={busy} onClick={() => void join(true)}>Take over and close it</button>
+      {status === 'allowed'
+        ? <><span><b>Ta Vuyo allowed the take-over.</b> Count the stock and cash, close it with your PIN, then start your shift.</span>
+            <button className="blk sm primary" disabled={busy} onClick={() => void join(true)}>Take over and close it</button></>
+        : status === 'waiting'
+          ? <span><b>Waiting for Ta Vuyo to allow the take-over…</b> This updates by itself. You can call him to speed it up.</span>
+          : <>{status === 'refused' && <span><b>Ta Vuyo said no.</b> Wait for {owner} to close it, or call Ta Vuyo.</span>}
+              <span>{owner} left without closing? Ta Vuyo must allow a take-over first.</span>
+              <button className="blk sm" disabled={busy} onClick={() => void ask()}>Ask Ta Vuyo to take over</button></>}
     </div>)
 }
 

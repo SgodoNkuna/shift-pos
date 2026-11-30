@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { supabase } from '../../sync/client'
+import { shopOf } from '../../domain/types'
 import { actions } from '../../app/store'
 import type { StaffMember } from '../../data/db'
 import { canLock, displayName, itemLines, shiftTotals, type LockReason } from '../../domain/calc'
@@ -23,6 +25,9 @@ const diffText = (d: number | null, cents: number | null, unit: string) =>
 
 export function ClockOut({ data, me, onLocked }: { data: ShiftData; me: StaffMember; onLocked: (shiftId: string, send?: boolean) => void }) {
   const toast = useToast()
+  // Closing alone a shift someone else opened is a take-over: it needs the boss's OK (the server checks it too).
+  const [takeover, setTakeover] = useState<string | null>(null)
+  useEffect(() => { if (supabase && data.shift.openedBy !== me.id) void supabase.rpc('my_takeover_status', { p_shop: shopOf(data.shift) }).then(r => setTakeover((r.data as string | null) ?? null)) }, [data.shift, me.id])
   const staff = useStaff()
   const [pinFor, setPinFor] = useState<null | 'out' | 'in'>(null)
   const [counting, setCounting] = useState(false)
@@ -131,7 +136,9 @@ export function ClockOut({ data, me, onLocked }: { data: ShiftData; me: StaffMem
         {pinFor === 'in' && s.pinOutBy === me.id && (staying
           ? <div className="banner warnb"><b>Working the next shift too?</b>
               <span>You will count alone, with no second person. The boss and manager get an alert, and the report says so.</span>
-              <button className="blk primary" onClick={async () => { await actions.confirmPin(id, 'in', me.id); setStaying(false); setPinFor(null); toast('Staying on ✓') }}>Yes, I’m staying on</button>
+              {s.openedBy !== me.id && supabase && takeover !== 'allowed'
+                ? <span><b>This is {staff.find(x => x.id === s.openedBy)?.name ?? 'someone else'}’s shift.</b> Closing it alone is a take-over and needs Ta Vuyo’s OK first: sign out, sign in again and tap <b>Ask Ta Vuyo to take over</b>, or get their PIN.</span>
+                : <button className="blk primary" onClick={async () => { await actions.confirmPin(id, 'in', me.id); setStaying(false); setPinFor(null); toast('Staying on ✓') }}>Yes, I’m staying on</button>}
               <button className="linkbtn" onClick={() => setStaying(false)}>No, someone else is starting</button></div>
           : <button className="blk ghost" onClick={() => setStaying(true)}>It’s me: I’m working the next shift too</button>)}
         {!staying && <PinPad people={pinFor === 'out' ? [me] : staff.filter(x => x.id !== me.id && !x.locked)} prompt="Who is starting the next shift?"
