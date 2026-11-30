@@ -91,7 +91,7 @@ const [, , URL = 'http://localhost:4173', SHOTS = '/tmp'] = process.argv
   })
   await step('next shift opens with the counted close (Super Cheese 12)', async () => {
     await btn('Done · sign out').click(); await btn('Demo Employee 2').click(); await pin('4444')
-    const row = p.locator('.row', { hasText: 'Super Cheese' }); await row.getByText('12').waitFor()
+    const row = p.locator('.row', { hasText: 'Super Cheese' }); await row.getByText('12').waitFor().catch(async e => { await shot('next-fail'); throw e })
   })
   console.log('files:', downloads.join(', '))
   console.log('errors:', errors.length ? errors : 'none')

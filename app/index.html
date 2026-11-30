@@ -21,6 +21,28 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- If the app has not shown anything after 12 seconds, offer a reload and a repair. Repair clears only the saved copy of
+         the app (never sales or counts on this phone), so nobody needs to clear the app's data any more. -->
+    <div id="boot-help" hidden style="position:fixed;inset:auto 16px 24px 16px;padding:16px;border-radius:12px;background:#1d232b;color:#e8e6e1;font:15px/1.4 system-ui,sans-serif;border:1px solid #3a4350">
+      <b>Still opening…</b><br />The signal may be weak. Your sales are safe on this phone.
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button onclick="location.reload()" style="flex:1;padding:12px;border-radius:8px;border:0;background:#c9a227;color:#13171c;font-weight:700">Try again</button>
+        <button id="boot-fix" style="flex:1;padding:12px;border-radius:8px;border:1px solid #3a4350;background:none;color:#e8e6e1">Repair app</button>
+      </div>
+    </div>
+    <script>
+      setTimeout(function () {
+        if (window.__shiftposReady) return
+        document.getElementById('boot-help').hidden = false
+      }, 12000)
+      document.getElementById('boot-fix').onclick = async function () {
+        try {
+          if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister()
+          if (window.caches) for (const k of await caches.keys()) await caches.delete(k)
+        } catch (e) {}
+        location.reload()
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

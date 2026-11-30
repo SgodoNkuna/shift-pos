@@ -42,5 +42,8 @@ export class ShiftDB extends Dexie {
       audit: '++seq, ref',
     })
     this.version(2).stores({ staff: 'id, role', meta: 'key' })
+    // A newer copy of the app (another tab, or the app after an update) needs the database: let go of it instead of
+    // blocking it, which can leave the new copy stuck on a blank screen.
+    this.on('versionchange', () => { this.close(); if (typeof location !== 'undefined') location.reload(); return false })
   }
 }

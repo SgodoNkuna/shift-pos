@@ -60,6 +60,7 @@ export const DEMO_LOGINS: { name: string; role: Role; pin: string }[] = [
   { name: 'Demo Manager', role: 'manager', pin: '2222' },
   { name: 'Demo Employee', role: 'employee', pin: '3333' },
   { name: 'Demo Employee 2', role: 'employee', pin: '4444' },
+  { name: 'Demo Staff Shop 2', role: 'employee', pin: '5555' },
 ]
 
 export async function startDemo(): Promise<void> {
@@ -75,7 +76,7 @@ export async function startDemo(): Promise<void> {
   await setMeta(`firstOpening:shop2`, Object.fromEntries(Object.entries(CATALOG_OPENING).map(([k, v]) => [k, Math.ceil(v / 2)])))
   const first = CATALOG.find(p => p.priceCents > 0)
   if (first) await setMeta('shopProducts', { shop2: { [first.id]: { priceCents: first.priceCents + 500 } } })
-  const emp2 = people.find(p => p.name === 'Demo Employee 2')
+  const emp2 = people.find(p => p.name === 'Demo Staff Shop 2')
   if (emp2) await db.staff.put({ ...emp2, shopId: 'shop2' })
   const emp1 = people.find(p => p.name === 'Demo Employee')
   const day = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' })

@@ -1,5 +1,5 @@
 // Hash Cannabis Lounge background helper: opens the app without signal, and shows alerts.
-const CACHE = 'shiftpos-v4'
+const CACHE = 'shiftpos-v5'
 
 self.addEventListener('install', e => {
   self.skipWaiting()
@@ -25,8 +25,15 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return
   if (e.request.mode === 'navigate') {
     // Newest page when online; the saved one when not.
-    e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put('/', copy)); return r })
-      .catch(() => caches.match('/')))
+    // A weak signal can hang a request for minutes, which looked like "the app won't open". After 4 seconds use the saved page.
+    e.respondWith((async () => {
+      const net = fetch(e.request).then(r => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put('/', copy)) } return r })
+      const saved = await caches.match('/')
+      if (!saved) return net
+      const late = new Promise(res => setTimeout(() => res(null), 4000))
+      const r = await Promise.race([net.catch(() => null), late])
+      return r && r.ok ? r : saved
+    })())
     return
   }
   if (url.pathname.startsWith('/assets/') || url.pathname.endsWith('.png')) {

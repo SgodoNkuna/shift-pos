@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { currentShop, db, DEMO_LOGINS, getMeta, getShops, openShiftNow, resetPhone, setCurrentShop, startDemo } from '../app/store'
+import { currentShop, db, DEMO_LOGINS, getMeta, setMeta, getShops, openShiftNow, resetPhone, setCurrentShop, startDemo } from '../app/store'
 import { DEFAULT_SHOP } from '../domain/types'
 import type { StaffMember } from '../data/db'
 import { BrandMark, PinPad, Sheet, ToastHost, useShiftData, useStaff } from './kit'
 import { Setup } from './screens/Setup'
-import { ClockIn } from './screens/ClockIn'
+import { ClockIn, OpenShiftChoice } from './screens/ClockIn'
 import { Sell } from './screens/Sell'
 import { StockIn } from './screens/StockIn'
 import { StockOut } from './screens/StockOut'
@@ -52,6 +52,23 @@ function SyncLabel() {
 
 const joinToken = new URLSearchParams(location.search).get('join')
 
+/** A message from the shop to some roles (settings key 'notice'), shown until the person taps Got it. */
+interface Notice { id: string; text: string; to?: string[]; action?: 'schedule' }
+function NoticeBanner({ me, onSchedule }: { me: StaffMember; onSchedule: () => void }) {
+  const n = useLiveQuery(() => getMeta<Notice | null>('notice', null), [], null)
+  const seen = useLiveQuery(() => n ? getMeta<boolean>(`noticeSeen:${n.id}:${me.id}`, false) : true, [n?.id, me.id], true)
+  if (!n || seen || (n.to && !n.to.includes(me.role))) return null
+  const done = () => void setMeta(`noticeSeen:${n.id}:${me.id}`, true)
+  return (
+    <div className="banner okb2" style={{ margin: '8px 16px' }}>
+      <span style={{ whiteSpace: 'pre-line' }}>{n.text}</span>
+      <div style={{ display: 'flex', gap: 8 }}>
+        {n.action === 'schedule' && <button className="blk sm primary" onClick={() => { done(); onSchedule() }}>Open the schedule</button>}
+        <button className="blk sm" onClick={done}>Got it</button>
+      </div>
+    </div>)
+}
+
 function Shell() {
   const staffCount = useLiveQuery(() => db.staff.count())
   const [deviceId, setDeviceId] = useState<string | null | undefined>(supabase ? undefined : null)
@@ -80,6 +97,7 @@ function Shell() {
   const demo = useLiveQuery(() => getMeta<boolean>('demo', false), [], false)
 
   if (staffCount === undefined || deviceId === undefined) return null
+  ;(window as unknown as { __shiftposReady?: boolean }).__shiftposReady = true
   const bar = (
     <div className="sbar">
       <Clock />
@@ -104,10 +122,12 @@ function Shell() {
   else if (lead && reports) body = <Reports me={me} shopId={shopId} onOpenReport={id => { setReports(false); setReportId(id) }} />
   else if (lead && !leadTill && !(open && open.openedBy === me.id))
     body = <Overview me={me} shopId={shopId} onStartShift={() => setLeadTill(true)} onOpenReport={id => setReportId(id)} onReports={() => setReports(true)} />
-  else if (!open) body = <ClockIn me={me} shopId={shopId} />
+  else if (!open) body = <ClockIn me={me} shopId={shopId} onTakeOver={() => setTab('close')} />
   else if (open.openedBy !== me.id && !open.helpers?.includes(me.id) && me.role === 'employee') body = (
     <div className="main"><div className="pad stack">
-      <div className="banner warnb">{staff.find(s => s.id === open.openedBy)?.name ?? 'Someone'}’s shift is still open. They clock out first, with you there to count and enter your PIN.</div>
+      {supabase && deviceId
+        ? <OpenShiftChoice owner={staff.find(s => s.id === open.openedBy)?.name ?? 'Someone'} shopId={shopId} onTakeOver={() => setTab('close')} />
+        : <div className="banner warnb">{staff.find(s => s.id === open.openedBy)?.name ?? 'Someone'}’s shift is still open. They clock out first, with you there to count and enter your PIN.</div>}
       <button className="blk" onClick={signOut}>Sign out</button></div></div>)
   else if (!data) body = null
   else body = <>
@@ -125,6 +145,7 @@ function Shell() {
     <div className="shell">
       {bar}
       {signedOut && <div className="banner" style={{ margin: '8px 16px', borderColor: 'var(--bad)', color: 'var(--bad)' }}><b>This phone was signed out of the shop.</b> Nothing is lost: your sales and counts stay on this phone. Ask the manager for a new setup link and open it on this phone.</div>}
+      {me && <NoticeBanner me={me} onSchedule={() => setMenu('schedule')} />}
       {body}
       {menu === 'menu' && me && <Sheet title="Menu" onClose={() => setMenu(null)}>
         {lead && <button className="blk" onClick={() => { setLeadTill(false); setReportId(null); setReports(false); setMenu(null) }}>Overview</button>}

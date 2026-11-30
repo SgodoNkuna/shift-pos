@@ -23,7 +23,7 @@ begin
     (7,'the manager sees both shops open shifts', 'm', $q$select count(distinct shop_id) from shifts where locked_at is null$q$, 'n=2'),
     (8,'the manager can ask about the Rocklands shift', 'm', $q$select count(*) from (select public.open_shift_owner('rocklands') o) x where o = 'Rocklands Emp'$q$, 'n=1'),
     (9,'an employee cannot change shop prices', 'r', $q$insert into shop_products (shop_id,product_id,price_cents) values ('rocklands','outdoor',1)$q$, 'deny'),
-    (10,'a manager can set a Rocklands price', 'm', $q$insert into shop_products (shop_id,product_id,price_cents) values ('rocklands','outdoor',2500)$q$, 'ok')
+    (10,'a manager can set a Rocklands price', 'm', $q$insert into shop_products (shop_id,product_id,price_cents) values ('rocklands','water',1800)$q$, 'ok')
   ) as t(no,label,who,sql,expect) order by no
   loop
     execute 'reset role';

@@ -10,7 +10,29 @@ import { deviceStaffId, supabase } from '../../sync/client'
 import { syncNow } from '../../sync/engine'
 import { categoryOrder, sortProducts } from '../../domain/order'
 
-export function ClockIn({ me, shopId }: { me: StaffMember; shopId: string }) {
+/** Someone else's shift is still open. Work together (join), or, if they left without closing, take over and close it. */
+export function OpenShiftChoice({ owner, shopId, onTakeOver }: { owner: string; shopId: string; onTakeOver: () => void }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const join = async (takeOver: boolean) => {
+    setBusy(true)
+    try {
+      const { error } = await supabase!.rpc('join_open_shift', { p_shop: shopId })
+      if (error) { toast('Could not join. Check the internet.'); return }
+      await syncNow()
+      if (takeOver) { toast(`Count the stock and close ${owner}’s shift`); onTakeOver() } else toast(`Joined ${owner}’s shift`)
+    } finally { setBusy(false) }
+  }
+  return (
+    <div className="banner warnb"><b>{owner}’s shift is still open.</b>
+      <span>Working together now? Join it and you both sell into the same shift.</span>
+      <button className="blk sm primary" disabled={busy} onClick={() => void join(false)}>Join {owner}’s shift</button>
+      <span>{owner} left without closing? Take over: count the stock and cash, close it with your own PIN, then start your shift. The boss is told.</span>
+      <button className="blk sm" disabled={busy} onClick={() => void join(true)}>Take over and close it</button>
+    </div>)
+}
+
+export function ClockIn({ me, shopId, onTakeOver }: { me: StaffMember; shopId: string; onTakeOver: () => void }) {
   const toast = useToast()
   const products = useLiveQuery(() => actions.productsFor(shopId).then(ps => sortProducts(ps.filter(p => p.track !== false && p.active))), [shopId], [])
   const next = useLiveQuery(() => nextOpening(shopId), [shopId])
@@ -28,15 +50,6 @@ export function ClockIn({ me, shopId }: { me: StaffMember; shopId: string }) {
     const { data } = await supabase.rpc('open_shift_owner', { p_shop: shopId })
     setOtherOpen((data as string | null) ?? null)
   })() }, [shopId])
-  const [joining, setJoining] = useState(false)
-  const join = async () => {
-    setJoining(true)
-    try {
-      const { error } = await supabase!.rpc('join_open_shift', { p_shop: shopId })
-      if (error) { toast('Could not join. Check the internet.'); return }
-      await syncNow(); toast(`Joined ${otherOpen}’s shift`)
-    } finally { setJoining(false) }
-  }
   const [fixing, setFixing] = useState(false)
   const [fix, setFix] = useState<Record<string, number>>({})
   const changed = Object.entries(fix).filter(([id, v]) => v !== (next?.opening[id] ?? 0))
@@ -71,9 +84,7 @@ export function ClockIn({ me, shopId }: { me: StaffMember; shopId: string }) {
           onBlur={e => { const v = e.target.value.trim(); setTypedFloat(v === '' ? null : parseRand(v)) }} />
         <span className="muted small">{leftCents != null ? `The last shift left ${formatRand(leftCents)}. ` : ''}If cash was taken out at handover, count the drawer and type what is really there.</span>
         {changed.length > 0 && <div className="banner warnb">{changed.length} count{changed.length > 1 ? 's' : ''} changed. This goes on the shift report with your name.</div>}
-        {otherOpen && <div className="banner warnb"><b>{otherOpen}’s shift is still open.</b>
-          Working together now? Join it and you both sell into the same shift. Taking over? Count together, {otherOpen} locks it with your PIN, then clock in.
-          <button className="blk sm primary" disabled={joining} onClick={join}>Join {otherOpen}’s shift</button></div>}
+        {otherOpen && <OpenShiftChoice owner={otherOpen} shopId={shopId} onTakeOver={onTakeOver} />}
         <button className="blk primary" onClick={start} disabled={!next || !!otherOpen}>Confirm &amp; start shift</button>
         <button className="blk ghost" onClick={() => setFixing(!fixing)}>{fixing ? 'Done correcting' : 'Correct a count'}</button>
       </div>
