@@ -10,3 +10,4 @@ android/app/
 android/*.apk
 android/*.aab
 app/dist-demo/
+reports/
