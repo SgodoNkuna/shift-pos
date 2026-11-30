@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { currentShop, db, DEMO_LOGINS, getMeta, setMeta, getShops, openShiftNow, resetPhone, setCurrentShop, startDemo } from '../app/store'
 import { DEFAULT_SHOP } from '../domain/types'
 import type { StaffMember } from '../data/db'
-import { BrandMark, PinPad, Sheet, ToastHost, useShiftData, useStaff } from './kit'
+import { BrandMark, PinPad, Sheet, ToastHost, useShiftData, useStaff, useToast } from './kit'
 import { Setup } from './screens/Setup'
 import { ClockIn, OpenShiftChoice } from './screens/ClockIn'
 import { Sell } from './screens/Sell'
@@ -21,7 +21,7 @@ import { IosSetup } from './screens/IosSetup'
 import { isInstalled, isIos } from '../push/push'
 import { Overview } from './screens/Overview'
 import { deviceStaffId, supabase } from '../sync/client'
-import { onSync, startSync, syncState, type SyncState } from '../sync/engine'
+import { onSync, startSync, syncNow, syncState, type SyncState } from '../sync/engine'
 
 import { AlertsCard } from './Alerts'
 import { Restock } from './Restock'
@@ -53,18 +53,37 @@ function SyncLabel() {
 const joinToken = new URLSearchParams(location.search).get('join')
 
 /** A message from the shop to some roles (settings key 'notice'), shown until the person taps Got it. */
-interface Notice { id: string; text: string; to?: string[]; action?: 'schedule' }
+interface Fix { shiftId: string; label: string; set: Record<string, number | null> }
+interface Notice { id: string; text: string; to?: string[]; action?: 'schedule'; fixes?: Fix[] }
 function NoticeBanner({ me, onSchedule }: { me: StaffMember; onSchedule: () => void }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
   const n = useLiveQuery(() => getMeta<Notice | null>('notice', null), [], null)
   const seen = useLiveQuery(() => n ? getMeta<boolean>(`noticeSeen:${n.id}:${me.id}`, false) : true, [n?.id, me.id], true)
   if (!n || seen || (n.to && !n.to.includes(me.role))) return null
   const done = () => void setMeta(`noticeSeen:${n.id}:${me.id}`, true)
+  // Corrections to locked shifts: only the boss may change a locked shift, so the boss approves them here with one tap.
+  const fixes = me.role === 'boss' ? n.fixes ?? [] : []
+  const approve = async () => {
+    setBusy(true)
+    try {
+      for (const f of fixes) {
+        const { error } = await supabase!.from('shifts').update(f.set).eq('id', f.shiftId)
+        if (error) { toast(`Could not correct ${f.label}. Check the internet and try again.`); return }
+      }
+      await supabase!.from('audit').insert({ by_staff: me.id, action: 'boss_fix', ref: n.id, detail: { fixes } })
+      await supabase!.from('settings').update({ value: { ...n, fixes: [] } }).eq('key', 'notice')
+      await syncNow(); done(); toast('Corrections saved')
+    } finally { setBusy(false) }
+  }
   return (
     <div className="banner okb2" style={{ margin: '8px 16px' }}>
       <span style={{ whiteSpace: 'pre-line' }}>{n.text}</span>
-      <div style={{ display: 'flex', gap: 8 }}>
-        {n.action === 'schedule' && <button className="blk sm primary" onClick={() => { done(); onSchedule() }}>Open the schedule</button>}
-        <button className="blk sm" onClick={done}>Got it</button>
+      {fixes.length > 0 && <ul style={{ margin: 0, paddingLeft: 18 }}>{fixes.map(f => <li key={f.shiftId}>{f.label}</li>)}</ul>}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {fixes.length > 0 && <button className="blk sm primary" disabled={busy} onClick={() => void approve()}>Approve corrections</button>}
+        {n.action === 'schedule' && <button className={`blk sm ${fixes.length ? '' : 'primary'}`} onClick={() => { if (!fixes.length) done(); onSchedule() }}>Open the schedule</button>}
+        {!fixes.length && <button className="blk sm" onClick={done}>Got it</button>}
       </div>
     </div>)
 }

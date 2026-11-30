@@ -40,7 +40,8 @@ export function ClockIn({ me, shopId, onTakeOver }: { me: StaffMember; shopId: s
   // The float is the cash the last shift left in the drawer (what it counted at close), unless someone types another amount.
   const leftCents = useLiveQuery(async () => (await db.shifts.toArray()).filter(s => s.lockedAt).sort((a, b) => b.lockedAt!.localeCompare(a.lockedAt!))[0]?.cashCountedCents ?? null, [], null)
   const [typedFloat, setTypedFloat] = useState<number | null>(null)
-  const floatCents = typedFloat ?? leftCents ?? settingFloat
+  // The shop leaves a fixed float (e.g. R55) and the rest is taken: when the boss set one, start from it.
+  const floatCents = typedFloat ?? (settingFloat > 0 ? settingFloat : leftCents ?? 0)
   const { kind, date } = shiftFor(new Date())
   const cats = categoryOrder(products)
   const [otherOpen, setOtherOpen] = useState<string | null>(null)
@@ -82,7 +83,7 @@ export function ClockIn({ me, shopId, onTakeOver }: { me: StaffMember; shopId: s
         <label className="lbl" htmlFor="ci-float">Cash in the drawer now (your float)</label>
         <input id="ci-float" inputMode="decimal" placeholder="R" key={`f:${leftCents}`} defaultValue={floatCents ? floatCents / 100 : ''}
           onBlur={e => { const v = e.target.value.trim(); setTypedFloat(v === '' ? null : parseRand(v)) }} />
-        <span className="muted small">{leftCents != null ? `The last shift left ${formatRand(leftCents)}. ` : ''}If cash was taken out at handover, count the drawer and type what is really there.</span>
+        <span className="muted small">{settingFloat > 0 ? `The float is ${formatRand(settingFloat)}${leftCents != null && leftCents !== settingFloat ? ` (the last shift counted ${formatRand(leftCents)}; the rest is taken)` : ''}. ` : leftCents != null ? `The last shift left ${formatRand(leftCents)}. ` : ''}If the drawer has a different amount, count it and type what is really there.</span>
         {changed.length > 0 && <div className="banner warnb">{changed.length} count{changed.length > 1 ? 's' : ''} changed. This goes on the shift report with your name.</div>}
         {otherOpen && <OpenShiftChoice owner={otherOpen} shopId={shopId} onTakeOver={onTakeOver} />}
         <button className="blk primary" onClick={start} disabled={!next || !!otherOpen}>Confirm &amp; start shift</button>
