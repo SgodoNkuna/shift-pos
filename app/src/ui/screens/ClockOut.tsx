@@ -136,7 +136,7 @@ export function ClockOut({ data, me, onLocked }: { data: ShiftData; me: StaffMem
         {pinFor === 'in' && s.pinOutBy === me.id && (staying
           ? <div className="banner warnb"><b>Working the next shift too?</b>
               <span>You will count alone, with no second person. The boss and manager get an alert, and the report says so.</span>
-              {s.openedBy !== me.id && supabase && takeover !== 'allowed'
+              {s.openedBy !== me.id && me.role === 'employee' && supabase && takeover !== 'allowed'
                 ? <span><b>This is {staff.find(x => x.id === s.openedBy)?.name ?? 'someone else'}’s shift.</b> Closing it alone is a take-over and needs Ta Vuyo’s OK first: sign out, sign in again and tap <b>Ask Ta Vuyo to take over</b>, or get their PIN.</span>
                 : <button className="blk primary" onClick={async () => { await actions.confirmPin(id, 'in', me.id); setStaying(false); setPinFor(null); toast('Staying on ✓') }}>Yes, I’m staying on</button>}
               <button className="linkbtn" onClick={() => setStaying(false)}>No, someone else is starting</button></div>
