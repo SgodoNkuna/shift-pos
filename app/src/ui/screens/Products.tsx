@@ -18,18 +18,20 @@ export function Products({ me, onClose }: { me: StaffMember; onClose: () => void
   const products = useLiveQuery(() => db.products.toArray().then(sortProducts), [], [])
   const costs: Record<string, number> = useLiveQuery(() => getMeta<Record<string, number>>('costs', {}), [], {})
   const [edit, setEdit] = useState<Product | 'new' | null>(null)
+  const [showRemoved, setShowRemoved] = useState(false)
   const cats = categoryOrder(products)
   return (
     <Sheet title="Products & prices" onClose={onClose}>
       <button className="blk primary" onClick={() => setEdit('new')}>Add a product</button>
       {cats.map(c => (
         <div className="grp" key={c}><div className="gl">{catLabel(c)}</div>
-          {products.filter(p => p.categoryId === c).map(p => (
+          {products.filter(p => p.categoryId === c && (showRemoved || p.active)).map(p => (
             <button key={p.id} className="row" style={{ background: 'none', border: 0, borderBottom: '1px solid var(--steel-2)', textAlign: 'left', opacity: p.active ? 1 : .5 }} onClick={() => setEdit(p)}>
-              <span>{displayName(p, products)}{!p.active && ' · hidden'}</span>
+              <span>{displayName(p, products)}{!p.active && ' · removed'}</span>
               <span className="num">{formatRand(p.priceCents)}{p.unit === 'g' ? '/g' : ''}{me.role === 'boss' && costs[p.id] != null && <span className="muted"> · cost {formatRand(costs[p.id])}</span>}</span>
             </button>))}
         </div>))}
+      {products.some(p => !p.active) && <button className="linkbtn" onClick={() => setShowRemoved(!showRemoved)}>{showRemoved ? 'Hide removed products' : `Show removed products (${products.filter(p => !p.active).length}) to bring one back`}</button>}
       {edit && <ProductForm me={me} product={edit === 'new' ? null : edit} cats={cats} costCents={edit !== 'new' ? costs[edit.id] : undefined}
         nextSort={Math.max(0, ...products.map(p => p.sort ?? 0)) + 1} onClose={() => setEdit(null)} />}
     </Sheet>
@@ -51,7 +53,7 @@ function ProductForm({ me, product, cats, costCents, nextSort, onClose }:
   const [busy, setBusy] = useState(false)
   const boss = me.role === 'boss'
 
-  const save = async () => {
+  const save = async (keep = active) => {
     const priceCents = parseRand(price)
     const lowAt = parseQty(low)
     const costC = cost.trim() === '' ? null : parseRand(cost)
@@ -61,7 +63,7 @@ function ProductForm({ me, product, cats, costCents, nextSort, onClose }:
     if (boss && cost.trim() !== '' && costC == null) return toast('Type a cost, like 15')
     const p: Product = {
       id: product?.id ?? `${slug(name)}-${crypto.randomUUID().slice(0, 4)}`, name: name.trim(), categoryId: cat, unit,
-      step: unit === 'g' ? 0.5 : 1, lowAt, priceCents, active, track, maxQty: maxQ.trim() ? parseQty(maxQ) : null, sort: product?.sort ?? nextSort,
+      step: unit === 'g' ? 0.5 : 1, lowAt, priceCents, active: keep, track, maxQty: maxQ.trim() ? parseQty(maxQ) : null, sort: product?.sort ?? nextSort,
     }
     setBusy(true)
     try {
@@ -111,7 +113,9 @@ function ProductForm({ me, product, cats, costCents, nextSort, onClose }:
         <span>Count stock <span className="muted small">(turn off for services like hubbly hire)</span></span>
         <input type="checkbox" checked={track} onChange={e => setTrack(e.target.checked)} style={{ width: 24, minHeight: 24 }} />
       </label>
-      <button className="blk primary" disabled={busy} onClick={save}>{product ? 'Save' : 'Add product'}</button>
+      <button className="blk primary" disabled={busy} onClick={() => void save()}>{product ? 'Save' : 'Add product'}</button>
+      {/* ponytail: remove = hide everywhere; old reports still need the product, so it is never deleted */}
+      {product?.active && <button className="blk badb" disabled={busy} onClick={() => { if (confirm(`Remove ${name.trim() || 'this product'} from the till and stock counts? Old reports keep it. You can bring it back later.`)) void save(false) }}>Remove product</button>}
     </Sheet>
   )
 }
