@@ -73,7 +73,9 @@ export async function verifyPin(m: StaffMember, pin: string): Promise<{ ok: bool
 }
 
 export function PinPad({ people, onOk, prompt = 'Who is signing in?' }: { people: StaffMember[]; onOk: (m: StaffMember, pin: string) => void; prompt?: string }) {
-  const [who, setWho] = useState<StaffMember | null>(people.length === 1 ? people[0] : null)
+  const [picked, setWho] = useState<StaffMember | null>(null)
+  // The list can arrive after the first draw (slow phones): with one person, use them whenever they appear.
+  const who = picked ?? (people.length === 1 ? people[0] : null)
   const [pin, setPin] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
   const press = async (d: string) => {
